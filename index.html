@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Ballistics HUD" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Ballistics Field HUD v3.5</title>
+  <title>Ballistics Field HUD v3.6</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -124,7 +124,7 @@
 </head>
 <body>
   <header>
-    <div class="brand">BALLISTICS HUD <span>v3.5</span></div>
+    <div class="brand">BALLISTICS HUD <span>v3.6</span></div>
     <div class="badge" id="coriolisBadge">Offline Ready</div>
   </header>
 
@@ -180,7 +180,13 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>Wind &amp; Incline</span><span id="windDirLabel" style="color:var(--amber);">3 o'clock (90°)</span></div>
+        <div class="card-title">
+          <span>Wind &amp; Incline</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="windDirLabel" style="color:var(--amber);">3 o'clock (90°)</span>
+            <button class="btn btn-sm" onclick="fetchLocalWeather()" title="Pull live temp, pressure, humidity &amp; wind">🌤 Live Wx</button>
+          </div>
+        </div>
         <div class="wind-wrap">
           <svg id="windDial" viewBox="0 0 120 120">
             <circle cx="60" cy="60" r="52" fill="#1a2438" stroke="#25324a" stroke-width="2" />
@@ -192,7 +198,7 @@
             <line id="windArrow" x1="60" y1="60" x2="100" y2="60" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" />
           </svg>
           <div style="flex:1;">
-            <label for="windSpeed">Wind Speed (mph)</label>
+            <label for="windSpeed">Wind Speed (kts)</label>
             <input type="number" id="windSpeed" min="0" max="60" step="1" value="8" />
             <div style="margin-top:8px;">
               <label for="shotAngle">Shot Angle (° uphill/downhill)</label>
@@ -201,9 +207,9 @@
           </div>
         </div>
         <div class="bracket-strip">
-          <div class="bracket-item"><div class="b-spd" id="bLowLbl">4 mph</div><div class="b-val" id="bLowVal">—</div></div>
-          <div class="bracket-item" style="border-color:var(--amber);"><div class="b-spd" id="bMidLbl">8 mph</div><div class="b-val" id="bMidVal">—</div></div>
-          <div class="bracket-item"><div class="b-spd" id="bHighLbl">12 mph</div><div class="b-val" id="bHighVal">—</div></div>
+          <div class="bracket-item"><div class="b-spd" id="bLowLbl">4 kts</div><div class="b-val" id="bLowVal">—</div></div>
+          <div class="bracket-item" style="border-color:var(--amber);"><div class="b-spd" id="bMidLbl">8 kts</div><div class="b-val" id="bMidVal">—</div></div>
+          <div class="bracket-item"><div class="b-spd" id="bHighLbl">12 kts</div><div class="b-val" id="bHighVal">—</div></div>
         </div>
       </div>
     </div>
@@ -245,7 +251,11 @@
     <!-- SETUP TAB -->
     <div id="tab-setup" class="tab-panel">
       <div class="card">
-        <div class="card-title">Atmosphere (Calgary Default)</div>
+        <div class="card-title">
+          <span>Atmosphere (Calgary Default)</span>
+          <button class="btn btn-sm btn-primary" id="btnFetchWx" onclick="fetchLocalWeather()">Fetch Local Weather</button>
+        </div>
+        <div class="muted" id="wxStatus" style="margin-bottom:8px;"></div>
         <div class="grid-3">
           <div><label>Temp (°C)</label><input type="number" id="atmoTemp" step="1" /></div>
           <div><label>Press (hPa)</label><input type="number" id="atmoPress" step="1" /></div>
@@ -366,7 +376,7 @@
       { id: 'f3006_gmm168', name: 'Federal GMM 168gr SMK', caliber: '30-06', group: '30-06', mv: 2700, bc: 0.218, wt: 168, drag: 'G7' }
     ];
 
-    const STORE_KEY = 'ballistics_hud_v35';
+    const STORE_KEY = 'ballistics_hud_v36';
     let state = loadState();
     let chartUnit = 'moa';
     let currentTable = [];
@@ -442,7 +452,7 @@
       let vy = ammo.mv * Math.sin(launchRad);
       const dt = 0.002;
       const kBase = (rhoRatio * 0.000525) / Math.max(0.03, ammo.bc);
-      const crosswindFps = state.windSpeed * 1.46667 * Math.sin(state.windClockDeg * Math.PI / 180);
+      const crosswindFps = state.windSpeed * 1.68781 * Math.sin(state.windClockDeg * Math.PI / 180);
       const rows = [];
       let nextYd = 0;
 
@@ -532,9 +542,9 @@
 
       // Wind bracketing (0.5x, 1x, 1.5x)
       const spd = state.windSpeed;
-      document.getElementById('bLowLbl').textContent = `${(spd * 0.5).toFixed(0)} mph`;
-      document.getElementById('bMidLbl').textContent = `${spd} mph`;
-      document.getElementById('bHighLbl').textContent = `${(spd * 1.5).toFixed(0)} mph`;
+      document.getElementById('bLowLbl').textContent = `${(spd * 0.5).toFixed(0)} kts`;
+      document.getElementById('bMidLbl').textContent = `${spd} kts`;
+      document.getElementById('bHighLbl').textContent = `${(spd * 1.5).toFixed(0)} kts`;
       document.getElementById('bLowVal').textContent = `${(Math.abs(r.windMoa) * 0.5).toFixed(1)} MOA`;
       document.getElementById('bMidVal').textContent = `${Math.abs(r.windMoa).toFixed(1)} MOA`;
       document.getElementById('bHighVal').textContent = `${(Math.abs(r.windMoa) * 1.5).toFixed(1)} MOA`;
@@ -785,6 +795,55 @@
     }
     dial.addEventListener('click', handleDial);
     dial.addEventListener('touchstart', handleDial, { passive: true });
+
+
+    async function fetchLocalWeather() {
+      const statusEl = document.getElementById('wxStatus');
+      const btn = document.getElementById('btnFetchWx');
+      const setStatus = (msg) => {
+        if (statusEl) statusEl.textContent = msg;
+        const badge = document.getElementById('coriolisBadge');
+        if (badge && msg.startsWith('Updated')) badge.textContent = 'Wx Synced';
+      };
+
+      setStatus('Getting GPS location…');
+      if (btn) btn.disabled = true;
+
+      let lat = 51.0447, lon = -114.0719; // Calgary fallback
+      if (navigator.geolocation) {
+        try {
+          const pos = await new Promise((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 6000, maximumAge: 300000 })
+          );
+          lat = pos.coords.latitude;
+          lon = pos.coords.longitude;
+        } catch (e) {
+          setStatus('GPS unavailable — using Calgary fallback…');
+        }
+      }
+
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const c = data.current;
+        if (!c) throw new Error('Missing current weather data');
+
+        state.atmo.tempC = Math.round(c.temperature_2m * 10) / 10;
+        state.atmo.pressHpa = Math.round(c.surface_pressure);
+        state.atmo.hum = Math.round(c.relative_humidity_2m);
+        state.windSpeed = Math.round(c.wind_speed_10m);
+
+        populateSelectors();
+        recompute();
+        setStatus(`Updated (${lat.toFixed(2)}, ${lon.toFixed(2)}): ${state.atmo.tempC}°C, ${state.atmo.pressHpa} hPa, ${state.atmo.hum}% RH, ${state.windSpeed} kts (from ${Math.round(c.wind_direction_10m)}°). Adjust wind dial to match shooting direction.`);
+      } catch (err) {
+        setStatus('Could not fetch weather (offline or blocked).');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
 
     // Boot
     populateSelectors();
