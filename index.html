@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Ballistics HUD" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Ballistics Field HUD v3.6</title>
+  <title>Ballistics Field HUD v3.7</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -124,7 +124,7 @@
 </head>
 <body>
   <header>
-    <div class="brand">BALLISTICS HUD <span>v3.6</span></div>
+    <div class="brand">BALLISTICS HUD <span>v3.7</span></div>
     <div class="badge" id="coriolisBadge">Offline Ready</div>
   </header>
 
@@ -283,14 +283,21 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>Active Ammo Details</span></div>
+        <div class="card-title">
+          <span>Active Ammo Details</span>
+          <span id="mvSourceBadge" class="badge" style="color:var(--muted);border-color:var(--border);">(factory)</span>
+        </div>
+        <div class="muted" id="activeAmmoRifleNote" style="margin-bottom:8px;">MV changes apply only to the active rifle.</div>
         <div class="grid-2">
-          <div><label>Muzzle Vel (fps)</label><input type="number" id="editMv" step="5" /></div>
+          <div><label id="editMvLabel">Muzzle Vel (fps)</label><input type="number" id="editMv" step="5" /></div>
           <div><label>BC</label><input type="number" id="editBc" step="0.001" /></div>
           <div><label>Weight (gr)</label><input type="number" id="editWt" step="1" /></div>
           <div><label>Drag Model</label><select id="editDrag"><option value="G1">G1</option><option value="G7">G7</option><option value="RA4">RA4</option></select></div>
         </div>
-        <button class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="saveActiveAmmo()">Save Ammo Changes</button>
+        <div class="grid-2" style="margin-top:8px;">
+          <button class="btn btn-primary" onclick="saveActiveAmmo()">Save Changes</button>
+          <button class="btn" id="btnResetMv" onclick="resetMvToFactory()">Reset to Factory</button>
+        </div>
       </div>
 
       <div class="card">
@@ -324,11 +331,12 @@
 
   <script>
     const DEFAULT_RIFLES = [
-      { id: 'r1022', name: 'Ruger 10/22 (MDT ORYX)', caliber: '22lr', sightHeightMm: 48, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false },
-      { id: 'cz452', name: 'CZ 452 American (.22 LR)', caliber: '22lr', sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false },
-      { id: 'savage22250', name: 'Savage Axis v1 (.22-250)', caliber: '22-250', sightHeightMm: 45, zeroYd: 100, clickMoa: 0.25, twistIn: 12, maxYd: 1000, coriolis: true },
-      { id: 'r270wsm', name: '.270 WSM Rifle', caliber: '270wsm', sightHeightMm: 46, zeroYd: 100, clickMoa: 0.25, twistIn: 10, maxYd: 1000, coriolis: true },
-      { id: 'r3006', name: '.30-06 Springfield Rifle', caliber: '30-06', sightHeightMm: 46, zeroYd: 100, clickMoa: 0.25, twistIn: 10, maxYd: 1000, coriolis: true }
+      { id: 'r1022', name: 'Ruger 10/22 (MDT ORYX)', caliber: '22lr', barrelLenIn: 18.5, sightHeightMm: 48, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false, mvOverrides: {} },
+      { id: 'cz452', name: 'CZ 452 American (.22 LR)', caliber: '22lr', barrelLenIn: 22.5, sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false, mvOverrides: {} },
+      { id: 'cz452euro', name: 'CZ 452 European (.22 LR)', caliber: '22lr', barrelLenIn: 24.8, sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false, mvOverrides: {} },
+      { id: 'm715t', name: 'Mossberg 715T (.22 LR Red Dot)', caliber: '22lr', barrelLenIn: 16.5, sightHeightMm: 40, zeroYd: 50, clickMoa: 0.5, twistIn: 16, maxYd: 250, coriolis: false, mvOverrides: {} },
+      { id: 'savage22250', name: 'Savage Axis v1 (.22-250)', caliber: '22-250', barrelLenIn: 22, sightHeightMm: 45, zeroYd: 100, clickMoa: 0.25, twistIn: 12, maxYd: 1000, coriolis: true, mvOverrides: {} },
+      { id: 'r3006', name: '.30-06 Springfield Rifle', caliber: '30-06', barrelLenIn: 22, sightHeightMm: 46, zeroYd: 100, clickMoa: 0.25, twistIn: 10, maxYd: 1000, coriolis: true, mvOverrides: {} }
     ];
 
     const DEFAULT_AMMO = [
@@ -361,12 +369,6 @@
       { id: 'fed_gk55', name: 'Federal Sierra GK 55gr BTHP', caliber: '22-250', group: '22-250', mv: 3600, bc: 0.135, wt: 55, drag: 'G7' },
       { id: 'win_sx45', name: 'Winchester Super-X 45gr JHP', caliber: '22-250', group: '22-250', mv: 4000, bc: 0.195, wt: 45, drag: 'G1' },
       { id: 'h_eldm52', name: 'Hornady Match 52gr', caliber: '22-250', group: '22-250', mv: 3750, bc: 0.247, wt: 52, drag: 'G1' },
-      // .270 WSM
-      { id: 'w270_pp130', name: 'Winchester Power-Point 130gr', caliber: '270wsm', group: '270 WSM', mv: 3275, bc: 0.346, wt: 130, drag: 'G1' },
-      { id: 'f270_fus130', name: 'Federal Fusion 130gr', caliber: '270wsm', group: '270 WSM', mv: 3275, bc: 0.382, wt: 130, drag: 'G1' },
-      { id: 'h270_eldx145', name: 'Hornady 145gr ELD-X', caliber: '270wsm', group: '270 WSM', mv: 3000, bc: 0.270, wt: 145, drag: 'G7' },
-      { id: 'n270_ab140', name: 'Nosler AccuBond 140gr', caliber: '270wsm', group: '270 WSM', mv: 3150, bc: 0.496, wt: 140, drag: 'G1' },
-      { id: 'b270_ttsx130', name: 'Barnes VOR-TX 130gr TTSX', caliber: '270wsm', group: '270 WSM', mv: 3250, bc: 0.392, wt: 130, drag: 'G1' },
       // .30-06
       { id: 'f3006_ps150', name: 'Federal Power-Shok 150gr SP', caliber: '30-06', group: '30-06', mv: 2910, bc: 0.314, wt: 150, drag: 'G1' },
       { id: 'f3006_ps180', name: 'Federal Power-Shok 180gr SP', caliber: '30-06', group: '30-06', mv: 2700, bc: 0.382, wt: 180, drag: 'G1' },
@@ -376,7 +378,7 @@
       { id: 'f3006_gmm168', name: 'Federal GMM 168gr SMK', caliber: '30-06', group: '30-06', mv: 2700, bc: 0.218, wt: 168, drag: 'G7' }
     ];
 
-    const STORE_KEY = 'ballistics_hud_v36';
+    const STORE_KEY = 'ballistics_hud_v37';
     let state = loadState();
     let chartUnit = 'moa';
     let currentTable = [];
@@ -405,8 +407,24 @@
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
     }
 
-    function getRifle() { return state.rifles.find(r => r.id === state.rifleId) || state.rifles[0]; }
-    function getAmmo() { return state.ammo.find(a => a.id === state.ammoId) || state.ammo[0]; }
+    function getRifle() {
+      const r = state.rifles.find(x => x.id === state.rifleId) || state.rifles[0];
+      if (r && !r.mvOverrides) r.mvOverrides = {};
+      return r;
+    }
+    function getBaseAmmo() { return state.ammo.find(a => a.id === state.ammoId) || state.ammo[0]; }
+    function getEffectiveMv(rifle, baseAmmo) {
+      if (rifle && rifle.mvOverrides && typeof rifle.mvOverrides[baseAmmo.id] === 'number') {
+        return { mv: rifle.mvOverrides[baseAmmo.id], isChrono: true };
+      }
+      return { mv: baseAmmo.mv, isChrono: false };
+    }
+    function getAmmo() {
+      const base = getBaseAmmo();
+      const rifle = getRifle();
+      const { mv, isChrono } = getEffectiveMv(rifle, base);
+      return { ...base, mv, factoryMv: base.mv, isChrono };
+    }
 
     // Simplified Mach-indexed drag curves (G1, G7, RA4)
     function dragCd(mach, model) {
@@ -552,7 +570,9 @@
 
     function renderDope(rifle, ammo) {
       const step = parseInt(document.getElementById('dopeStep').value, 10) || 10;
-      document.getElementById('dopeHeader').textContent = `${rifle.name} • ${ammo.name} (${ammo.mv} fps, ${ammo.drag} ${ammo.bc}) • Zero ${rifle.zeroYd} yd`;
+      const blText = rifle.barrelLenIn ? ` • ${rifle.barrelLenIn}" bbl` : '';
+      const mvTag = ammo.isChrono ? '(chrono)' : '(factory)';
+      document.getElementById('dopeHeader').textContent = `${rifle.name}${blText} • ${ammo.name} (${ammo.mv} fps ${mvTag}, ${ammo.drag} ${ammo.bc}) • Zero ${rifle.zeroYd} yd`;
       const tbody = document.getElementById('dopeBody');
       tbody.innerHTML = '';
       for (let i = 0; i < currentTable.length; i += step) {
@@ -614,24 +634,37 @@
 
     function populateSelectors() {
       const rs = document.getElementById('rifleSelect');
-      rs.innerHTML = state.rifles.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+      rs.innerHTML = state.rifles.map(r => `<option value="${r.id}">${r.name}${r.barrelLenIn ? ` (${r.barrelLenIn}")` : ''}</option>`).join('');
       rs.value = state.rifleId;
 
       const rifle = getRifle();
       const as = document.getElementById('ammoSelect');
       const list = state.showAllCalibers ? state.ammo : state.ammo.filter(a => a.caliber === rifle.caliber);
-      as.innerHTML = list.map(a => `<option value="${a.id}">${a.name} (${a.mv} fps)</option>`).join('');
+      as.innerHTML = list.map(a => {
+        const { mv, isChrono } = getEffectiveMv(rifle, a);
+        return `<option value="${a.id}">${a.name} (${mv} fps ${isChrono ? 'chrono' : 'factory'})</option>`;
+      }).join('');
       if (!list.some(a => a.id === state.ammoId) && list.length) state.ammoId = list[0].id;
       as.value = state.ammoId;
 
       const rl = document.getElementById('rifleList');
-      rl.innerHTML = state.rifles.map(r => `<div class="list-item"><div><strong>${r.name}</strong><div class="muted">${r.sightHeightMm} mm SH • ${r.zeroYd} yd zero • ${r.maxYd} yd max</div></div></div>`).join('');
+      rl.innerHTML = state.rifles.map(r => `<div class="list-item"><div><strong>${r.name}</strong><div class="muted">${r.barrelLenIn ? r.barrelLenIn + '" bbl • ' : ''}${r.sightHeightMm} mm SH • ${r.zeroYd} yd zero • ${r.maxYd} yd max</div></div></div>`).join('');
 
       const ammo = getAmmo();
       document.getElementById('editMv').value = ammo.mv;
       document.getElementById('editBc').value = ammo.bc;
       document.getElementById('editWt').value = ammo.wt;
       document.getElementById('editDrag').value = ammo.drag;
+      const mvBadge = document.getElementById('mvSourceBadge');
+      const resetBtn = document.getElementById('btnResetMv');
+      const noteEl = document.getElementById('activeAmmoRifleNote');
+      if (mvBadge) {
+        mvBadge.textContent = ammo.isChrono ? '(chrono)' : '(factory)';
+        mvBadge.style.color = ammo.isChrono ? 'var(--amber)' : 'var(--muted)';
+        mvBadge.style.borderColor = ammo.isChrono ? 'rgba(251,191,36,0.45)' : 'var(--border)';
+      }
+      if (resetBtn) resetBtn.disabled = !ammo.isChrono;
+      if (noteEl) noteEl.textContent = `Active rifle: ${rifle.name}${rifle.barrelLenIn ? ` (${rifle.barrelLenIn}")` : ''} • Factory MV: ${ammo.factoryMv} fps`;
       document.getElementById('atmoTemp').value = state.atmo.tempC;
       document.getElementById('atmoPress').value = state.atmo.pressHpa;
       document.getElementById('atmoHum').value = state.atmo.hum;
@@ -666,11 +699,29 @@
     }
 
     function saveActiveAmmo() {
-      const a = getAmmo();
-      a.mv = parseFloat(document.getElementById('editMv').value) || a.mv;
-      a.bc = parseFloat(document.getElementById('editBc').value) || a.bc;
-      a.wt = parseFloat(document.getElementById('editWt').value) || a.wt;
-      a.drag = document.getElementById('editDrag').value;
+      const rifle = getRifle();
+      const base = getBaseAmmo();
+      const newMv = parseFloat(document.getElementById('editMv').value);
+      if (!isNaN(newMv) && newMv > 0) {
+        if (Math.round(newMv) === Math.round(base.mv)) {
+          delete rifle.mvOverrides[base.id];
+        } else {
+          rifle.mvOverrides[base.id] = newMv;
+        }
+      }
+      base.bc = parseFloat(document.getElementById('editBc').value) || base.bc;
+      base.wt = parseFloat(document.getElementById('editWt').value) || base.wt;
+      base.drag = document.getElementById('editDrag').value;
+      populateSelectors();
+      recompute();
+    }
+
+    function resetMvToFactory() {
+      const rifle = getRifle();
+      const base = getBaseAmmo();
+      if (rifle.mvOverrides && base.id in rifle.mvOverrides) {
+        delete rifle.mvOverrides[base.id];
+      }
       populateSelectors();
       recompute();
     }
@@ -700,9 +751,10 @@
         const err = Math.abs(r.elevMoa - obsMoa);
         if (err < bestErr) { bestErr = err; bestMv = mv; }
       }
-      ammo.mv = bestMv;
+      if (!rifle.mvOverrides) rifle.mvOverrides = {};
+      rifle.mvOverrides[ammo.id] = bestMv;
       document.getElementById('editMv').value = bestMv;
-      msg.textContent = `Trued MV updated to ${bestMv} fps (err ${bestErr.toFixed(2)} MOA).`;
+      msg.textContent = `Saved (chrono) MV for ${rifle.name}: ${bestMv} fps (err ${bestErr.toFixed(2)} MOA).`;
       populateSelectors();
       recompute();
     }
