@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ballistics-hud-v3.7';
+const CACHE_NAME = 'ballistics-hud-v3.8';
 const CORE_ASSETS = ['./', './index.html', './manifest.json'];
 const OPTIONAL_ASSETS = ['./icon-192.png', './icon-512.png'];
 

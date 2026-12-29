@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Ballistics HUD" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Ballistics Field HUD v3.7</title>
+  <title>Ballistics Field HUD v3.8</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -124,7 +124,7 @@
 </head>
 <body>
   <header>
-    <div class="brand">BALLISTICS HUD <span>v3.7</span></div>
+    <div class="brand">BALLISTICS HUD <span>v3.8</span></div>
     <div class="badge" id="coriolisBadge">Offline Ready</div>
   </header>
 
@@ -277,7 +277,27 @@
       <div class="card">
         <div class="card-title">
           <span>Rifle Profiles</span>
-          <button class="btn btn-sm" onclick="addMissingPresets()">+ Missing Presets</button>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm btn-primary" onclick="toggleForm('addRifleForm')">+ Add Rifle</button>
+            <button class="btn btn-sm" onclick="addMissingPresets()">+ Presets</button>
+          </div>
+        </div>
+        <div id="addRifleForm" style="display:none;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;">
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div><label>Name</label><input type="text" id="newRifleName" placeholder="e.g. Ruger 10/22 Carbine" /></div>
+            <div><label>Caliber</label><select id="newRifleCal"><option value="22lr">.22 LR</option><option value="22-250">.22-250</option><option value="30-06">.30-06</option><option value="custom">Other</option></select></div>
+          </div>
+          <div class="grid-3" style="margin-bottom:6px;">
+            <div><label>Barrel (in)</label><input type="number" id="newRifleBbl" value="18.5" step="0.1" /></div>
+            <div><label>Sight Ht (mm)</label><input type="number" id="newRifleSh" value="45" step="1" /></div>
+            <div><label>Zero (yd)</label><input type="number" id="newRifleZero" value="50" step="5" /></div>
+          </div>
+          <div class="grid-3" style="margin-bottom:8px;">
+            <div><label>Click (MOA)</label><input type="number" id="newRifleClick" value="0.25" step="0.05" /></div>
+            <div><label>Twist (1:X")</label><input type="number" id="newRifleTwist" value="16" step="1" /></div>
+            <div><label>Max Range (yd)</label><input type="number" id="newRifleMax" value="200" step="25" /></div>
+          </div>
+          <button class="btn btn-primary btn-sm" style="width:100%;" onclick="addCustomRifle()">Save New Rifle</button>
         </div>
         <div id="rifleList"></div>
       </div>
@@ -285,7 +305,25 @@
       <div class="card">
         <div class="card-title">
           <span>Active Ammo Details</span>
-          <span id="mvSourceBadge" class="badge" style="color:var(--muted);border-color:var(--border);">(factory)</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="mvSourceBadge" class="badge" style="color:var(--muted);border-color:var(--border);">(factory)</span>
+            <button class="btn btn-sm btn-primary" onclick="toggleForm('addAmmoForm')">+ Add Ammo</button>
+          </div>
+        </div>
+        <div id="addAmmoForm" style="display:none;background:var(--card-2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;">
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div><label>Name</label><input type="text" id="newAmmoName" placeholder="e.g. SK Biathlon 40gr" /></div>
+            <div><label>Caliber</label><select id="newAmmoCal"><option value="22lr">.22 LR</option><option value="22-250">.22-250</option><option value="30-06">.30-06</option><option value="custom">Other</option></select></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div><label>Factory MV (fps)</label><input type="number" id="newAmmoMv" value="1070" step="5" /></div>
+            <div><label>BC</label><input type="number" id="newAmmoBc" value="0.130" step="0.001" /></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div><label>Weight (gr)</label><input type="number" id="newAmmoWt" value="40" step="1" /></div>
+            <div><label>Drag Model</label><select id="newAmmoDrag"><option value="G1">G1</option><option value="G7">G7</option><option value="RA4">RA4</option></select></div>
+          </div>
+          <button class="btn btn-primary btn-sm" style="width:100%;" onclick="addCustomAmmo()">Save New Ammo</button>
         </div>
         <div class="muted" id="activeAmmoRifleNote" style="margin-bottom:8px;">MV changes apply only to the active rifle.</div>
         <div class="grid-2">
@@ -331,10 +369,10 @@
 
   <script>
     const DEFAULT_RIFLES = [
-      { id: 'r1022', name: 'Ruger 10/22 (MDT ORYX)', caliber: '22lr', barrelLenIn: 18.5, sightHeightMm: 48, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false, mvOverrides: {} },
-      { id: 'cz452', name: 'CZ 452 American (.22 LR)', caliber: '22lr', barrelLenIn: 22.5, sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false, mvOverrides: {} },
-      { id: 'cz452euro', name: 'CZ 452 European (.22 LR)', caliber: '22lr', barrelLenIn: 24.8, sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false, mvOverrides: {} },
-      { id: 'm715t', name: 'Mossberg 715T (.22 LR Red Dot)', caliber: '22lr', barrelLenIn: 16.5, sightHeightMm: 40, zeroYd: 50, clickMoa: 0.5, twistIn: 16, maxYd: 250, coriolis: false, mvOverrides: {} },
+      { id: 'r1022', name: 'Ruger 10/22 (MDT ORYX)', caliber: '22lr', barrelLenIn: 18.5, sightHeightMm: 48, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 200, coriolis: false, mvOverrides: {} },
+      { id: 'cz452', name: 'CZ 452 American (.22 LR)', caliber: '22lr', barrelLenIn: 22.5, sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 200, coriolis: false, mvOverrides: {} },
+      { id: 'cz452euro', name: 'CZ 452 European (.22 LR)', caliber: '22lr', barrelLenIn: 24.8, sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 200, coriolis: false, mvOverrides: {} },
+      { id: 'm715t', name: 'Mossberg 715T (.22 LR Red Dot)', caliber: '22lr', barrelLenIn: 16.5, sightHeightMm: 40, zeroYd: 50, clickMoa: 0.5, twistIn: 16, maxYd: 200, coriolis: false, mvOverrides: {} },
       { id: 'savage22250', name: 'Savage Axis v1 (.22-250)', caliber: '22-250', barrelLenIn: 22, sightHeightMm: 45, zeroYd: 100, clickMoa: 0.25, twistIn: 12, maxYd: 1000, coriolis: true, mvOverrides: {} },
       { id: 'r3006', name: '.30-06 Springfield Rifle', caliber: '30-06', barrelLenIn: 22, sightHeightMm: 46, zeroYd: 100, clickMoa: 0.25, twistIn: 10, maxYd: 1000, coriolis: true, mvOverrides: {} }
     ];
@@ -378,7 +416,7 @@
       { id: 'f3006_gmm168', name: 'Federal GMM 168gr SMK', caliber: '30-06', group: '30-06', mv: 2700, bc: 0.218, wt: 168, drag: 'G7' }
     ];
 
-    const STORE_KEY = 'ballistics_hud_v37';
+    const STORE_KEY = 'ballistics_hud_v38';
     let state = loadState();
     let chartUnit = 'moa';
     let currentTable = [];
@@ -426,27 +464,40 @@
       return { ...base, mv, factoryMv: base.mv, isChrono };
     }
 
-    // Simplified Mach-indexed drag curves (G1, G7, RA4)
+    // Standard Cd(Mach) drag curves (Ingalls/G1, G7, RA4)
+    function interpTable(mach, tbl) {
+      if (mach <= tbl[0][0]) return tbl[0][1];
+      for (let i = 1; i < tbl.length; i++) {
+        if (mach <= tbl[i][0]) {
+          const [m0, c0] = tbl[i - 1], [m1, c1] = tbl[i];
+          return c0 + (c1 - c0) * ((mach - m0) / (m1 - m0));
+        }
+      }
+      return tbl[tbl.length - 1][1];
+    }
+
+    const G1_TBL = [
+      [0.0,0.2629],[0.5,0.2032],[0.7,0.2165],[0.8,0.2424],[0.9,0.3415],
+      [0.95,0.4150],[1.0,0.4805],[1.05,0.5470],[1.1,0.5934],[1.2,0.6300],
+      [1.4,0.6199],[1.6,0.5920],[1.8,0.5620],[2.0,0.5380],[2.5,0.4930],
+      [3.0,0.4640],[3.5,0.4430],[4.0,0.4270],[5.0,0.4050]
+    ];
+    const G7_TBL = [
+      [0.0,0.1198],[0.5,0.1197],[0.7,0.1197],[0.8,0.1201],[0.9,0.1464],
+      [0.95,0.2054],[1.0,0.3803],[1.05,0.4043],[1.1,0.4015],[1.2,0.3876],
+      [1.4,0.3547],[1.6,0.3266],[1.8,0.3035],[2.0,0.2856],[2.5,0.2528],
+      [3.0,0.2300],[3.5,0.2130],[4.0,0.1995],[5.0,0.1800]
+    ];
+    const RA4_TBL = [
+      [0.0,0.220],[0.5,0.195],[0.7,0.200],[0.8,0.225],[0.9,0.305],
+      [0.95,0.365],[1.0,0.410],[1.05,0.435],[1.1,0.440],[1.2,0.430],
+      [1.5,0.390],[2.0,0.340],[3.0,0.285]
+    ];
+
     function dragCd(mach, model) {
-      if (model === 'G7') {
-        if (mach < 0.7) return 0.12;
-        if (mach < 0.9) return 0.12 + (mach - 0.7) * 0.25;
-        if (mach < 1.05) return 0.17 + (mach - 0.9) * 1.45;
-        if (mach < 1.5) return 0.388 - (mach - 1.05) * 0.19;
-        return Math.max(0.18, 0.302 - (mach - 1.5) * 0.045);
-      }
-      if (model === 'RA4') {
-        if (mach < 0.85) return 0.20;
-        if (mach < 1.0) return 0.20 + (mach - 0.85) * 1.25;
-        if (mach < 1.2) return 0.388 + (mach - 1.0) * 0.18;
-        return Math.max(0.28, 0.424 - (mach - 1.2) * 0.06);
-      }
-      // G1 default
-      if (mach < 0.8) return 0.22;
-      if (mach < 0.95) return 0.22 + (mach - 0.8) * 1.0;
-      if (mach < 1.05) return 0.37 + (mach - 0.95) * 2.1;
-      if (mach < 1.5) return 0.58 - (mach - 1.05) * 0.15;
-      return Math.max(0.32, 0.51 - (mach - 1.5) * 0.055);
+      if (model === 'G7') return interpTable(mach, G7_TBL);
+      if (model === 'RA4') return interpTable(mach, RA4_TBL);
+      return interpTable(mach, G1_TBL);
     }
 
     function airDensityRatio(tempC, pressHpa, hum) {
@@ -469,7 +520,7 @@
       let vx = ammo.mv * Math.cos(launchRad);
       let vy = ammo.mv * Math.sin(launchRad);
       const dt = 0.002;
-      const kBase = (rhoRatio * 0.000525) / Math.max(0.03, ammo.bc);
+      const kBase = (rhoRatio * 0.00020856) / Math.max(0.03, ammo.bc);
       const crosswindFps = state.windSpeed * 1.68781 * Math.sin(state.windClockDeg * Math.PI / 180);
       const rows = [];
       let nextYd = 0;
@@ -481,7 +532,7 @@
         return [-k * uvx, -k * uvy - g * cosAngle];
       }
 
-      while (x <= (maxYd + 2) * 3 && t < 8.0) {
+      while (x <= (maxYd + 2) * 3 && t < 12.0) {
         const xYd = x / 3.0;
         if (xYd >= nextYd && nextYd <= maxYd) {
           const dropIn = y * 12.0;
@@ -513,7 +564,7 @@
     }
 
     function solveZeroAngle(rifle, ammo) {
-      let lo = -0.02, hi = 0.08;
+      let lo = -0.03, hi = 0.18;
       for (let i = 0; i < 25; i++) {
         const mid = (lo + hi) / 2;
         const rows = simulateShot(mid, rifle, ammo, rifle.zeroYd);
@@ -648,7 +699,16 @@
       as.value = state.ammoId;
 
       const rl = document.getElementById('rifleList');
-      rl.innerHTML = state.rifles.map(r => `<div class="list-item"><div><strong>${r.name}</strong><div class="muted">${r.barrelLenIn ? r.barrelLenIn + '" bbl • ' : ''}${r.sightHeightMm} mm SH • ${r.zeroYd} yd zero • ${r.maxYd} yd max</div></div></div>`).join('');
+      rl.innerHTML = state.rifles.map(r => {
+        const isPreset = DEFAULT_RIFLES.some(dr => dr.id === r.id);
+        return `<div class="list-item">
+          <div><strong>${r.name}</strong><div class="muted">${r.barrelLenIn ? r.barrelLenIn + '" bbl • ' : ''}${r.sightHeightMm} mm SH • ${r.zeroYd} yd zero • ${r.maxYd} yd max</div></div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm" onclick="editRifleMax('${r.id}')" title="Adjust max range">Max</button>
+            ${!isPreset ? `<button class="btn btn-sm btn-danger" onclick="deleteCustomRifle('${r.id}')">✕</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
 
       const ammo = getAmmo();
       document.getElementById('editMv').value = ammo.mv;
@@ -664,7 +724,7 @@
         mvBadge.style.borderColor = ammo.isChrono ? 'rgba(251,191,36,0.45)' : 'var(--border)';
       }
       if (resetBtn) resetBtn.disabled = !ammo.isChrono;
-      if (noteEl) noteEl.textContent = `Active rifle: ${rifle.name}${rifle.barrelLenIn ? ` (${rifle.barrelLenIn}")` : ''} • Factory MV: ${ammo.factoryMv} fps`;
+      if (noteEl) noteEl.textContent = `${rifle.name}${rifle.barrelLenIn ? ` (${rifle.barrelLenIn}")` : ''} • ${ammo.name} • Factory MV: ${ammo.factoryMv} fps`;
       document.getElementById('atmoTemp').value = state.atmo.tempC;
       document.getElementById('atmoPress').value = state.atmo.pressHpa;
       document.getElementById('atmoHum').value = state.atmo.hum;
@@ -722,6 +782,81 @@
       if (rifle.mvOverrides && base.id in rifle.mvOverrides) {
         delete rifle.mvOverrides[base.id];
       }
+      populateSelectors();
+      recompute();
+    }
+
+
+    function toggleForm(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function addCustomRifle() {
+      const name = (document.getElementById('newRifleName').value || '').trim();
+      if (!name) { alert('Enter a rifle name.'); return; }
+      const id = 'cust_r_' + Date.now();
+      const rifle = {
+        id,
+        name,
+        caliber: document.getElementById('newRifleCal').value,
+        barrelLenIn: parseFloat(document.getElementById('newRifleBbl').value) || 18.5,
+        sightHeightMm: parseFloat(document.getElementById('newRifleSh').value) || 45,
+        zeroYd: parseInt(document.getElementById('newRifleZero').value, 10) || 50,
+        clickMoa: parseFloat(document.getElementById('newRifleClick').value) || 0.25,
+        twistIn: parseFloat(document.getElementById('newRifleTwist').value) || 16,
+        maxYd: parseInt(document.getElementById('newRifleMax').value, 10) || 200,
+        coriolis: false,
+        mvOverrides: {}
+      };
+      state.rifles.push(rifle);
+      state.rifleId = id;
+      document.getElementById('newRifleName').value = '';
+      toggleForm('addRifleForm');
+      populateSelectors();
+      recompute();
+    }
+
+    function deleteCustomRifle(id) {
+      if (!confirm('Delete this custom rifle?')) return;
+      state.rifles = state.rifles.filter(r => r.id !== id);
+      if (state.rifleId === id && state.rifles.length) state.rifleId = state.rifles[0].id;
+      populateSelectors();
+      recompute();
+    }
+
+    function editRifleMax(id) {
+      const r = state.rifles.find(x => x.id === id);
+      if (!r) return;
+      const val = prompt(`Max range (yd) for ${r.name}:`, r.maxYd);
+      if (val === null) return;
+      const num = parseInt(val, 10);
+      if (num >= 25 && num <= 2000) {
+        r.maxYd = num;
+        populateSelectors();
+        recompute();
+      }
+    }
+
+    function addCustomAmmo() {
+      const name = (document.getElementById('newAmmoName').value || '').trim();
+      if (!name) { alert('Enter an ammo name.'); return; }
+      const id = 'cust_a_' + Date.now();
+      const ammo = {
+        id,
+        name,
+        caliber: document.getElementById('newAmmoCal').value,
+        group: 'Custom',
+        mv: parseFloat(document.getElementById('newAmmoMv').value) || 1070,
+        bc: parseFloat(document.getElementById('newAmmoBc').value) || 0.130,
+        wt: parseFloat(document.getElementById('newAmmoWt').value) || 40,
+        drag: document.getElementById('newAmmoDrag').value || 'G1'
+      };
+      state.ammo.push(ammo);
+      state.ammoId = id;
+      document.getElementById('newAmmoName').value = '';
+      toggleForm('addAmmoForm');
       populateSelectors();
       recompute();
     }
