@@ -12,17 +12,784 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Ballistics Field HUD v3.5</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b0f17; color: #e2e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; box-sizing: border-box; text-align: center; }
-    .card { max-width: 480px; background: #151c2c; border: 1px solid #2a3441; border-radius: 12px; padding: 24px; }
-    code { background: #0b0f17; padding: 2px 6px; border-radius: 4px; color: #38bdf8; }
+    :root {
+      --bg: #0b0f17;
+      --card: #131b2b;
+      --card-2: #1a2438;
+      --border: #25324a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --amber: #fbbf24;
+      --green: #34d399;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+    }
+    body { padding-bottom: 78px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11, 15, 23, 0.94); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 800; font-size: 1rem; letter-spacing: 0.4px; color: #fff; }
+    .brand span { color: var(--accent); font-size: 0.72rem; margin-left: 6px; padding: 2px 6px; background: var(--accent-dim); border-radius: 6px; }
+    .badge { font-size: 0.7rem; color: var(--green); border: 1px solid rgba(52,211,153,0.35); padding: 2px 7px; border-radius: 999px; }
+    .container { max-width: 720px; margin: 0 auto; padding: 12px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-bottom: 12px;
+    }
+    .card-title { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 0 0 10px 0; display: flex; justify-content: space-between; align-items: center; }
+    select, input[type="number"], input[type="text"] {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 0.95rem; outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    label { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .hud-main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .hud-box {
+      background: linear-gradient(180deg, #162033 0%, #101726 100%);
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px 10px; text-align: center;
+    }
+    .hud-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: 700; }
+    .hud-val { font-size: 2.05rem; font-weight: 800; line-height: 1.1; margin: 6px 0 4px; color: #fff; }
+    .hud-val.elev { color: var(--accent); }
+    .hud-val.wind { color: var(--amber); }
+    .hud-sub { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+    .hud-sub2 { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .btn {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--accent); color: #08111e; border-color: var(--accent); }
+    .btn-sm { padding: 6px 10px; font-size: 0.76rem; }
+    .btn-danger { color: var(--red); border-color: rgba(248,113,113,0.4); }
+    .range-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .range-big { font-size: 1.9rem; font-weight: 800; color: #fff; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
+    .step-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .bracket-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .bracket-item { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; }
+    .bracket-item .b-spd { font-size: 0.7rem; color: var(--muted); }
+    .bracket-item .b-val { font-size: 0.92rem; font-weight: 800; color: var(--amber); margin-top: 2px; }
+    .wind-wrap { display: flex; align-items: center; gap: 14px; }
+    #windDial { width: 112px; height: 112px; flex-shrink: 0; cursor: pointer; touch-action: none; }
+    .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .stat-pill { background: var(--card-2); border-radius: 10px; padding: 8px; text-align: center; border: 1px solid var(--border); }
+    .stat-pill .s-lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; }
+    .stat-pill .s-val { font-size: 0.92rem; font-weight: 700; color: #fff; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child { text-align: left; font-weight: 700; color: #fff; }
+    th { font-size: 0.7rem; text-transform: uppercase; color: var(--muted); background: var(--card-2); position: sticky; top: 0; }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(11, 15, 23, 0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); padding: 10px 4px 12px;
+      font-size: 0.72rem; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .nav-btn.active { color: var(--accent); }
+    .nav-ico { font-size: 1.15rem; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+    .check-row input { width: auto; }
+    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; font-size: 0.84rem; }
+    .muted { color: var(--muted); font-size: 0.76rem; }
+    @media print {
+      header, .bottom-nav, .no-print { display: none !important; }
+      body { background: #fff; color: #000; padding: 0; }
+      .card { border: 1px solid #000; background: #fff; color: #000; }
+      th, td { color: #000; border-bottom: 1px solid #ccc; }
+      .tab-panel { display: none !important; }
+      #tab-dope { display: block !important; }
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Ballistics Field HUD v3.5</h1>
-    <p>PWA shell ready! Replace this <code>index.html</code> body with the contents of your downloaded <code>ballistics_calculator.html</code> (keeping the PWA <code>&lt;head&gt;</code> tags and the Service Worker registration script below).</p>
+  <header>
+    <div class="brand">BALLISTICS HUD <span>v3.5</span></div>
+    <div class="badge" id="coriolisBadge">Offline Ready</div>
+  </header>
+
+  <div class="container">
+    <!-- FIELD HUD TAB -->
+    <div id="tab-field" class="tab-panel active">
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label for="rifleSelect">Rifle Profile</label>
+            <select id="rifleSelect"></select>
+          </div>
+          <div>
+            <label for="ammoSelect">Ammunition</label>
+            <select id="ammoSelect"></select>
+          </div>
+        </div>
+        <label class="check-row"><input type="checkbox" id="showAllCalibers" /> Show all calibers in ammo dropdown</label>
+      </div>
+
+      <div class="hud-main">
+        <div class="hud-box">
+          <div class="hud-label">Elevation Dial</div>
+          <div class="hud-val elev" id="hudElevMoa">0.0</div>
+          <div class="hud-sub" id="hudElevClicks">0 CLICKS</div>
+          <div class="hud-sub2" id="hudElevIn">0.0 in</div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">Windage Hold</div>
+          <div class="hud-val wind" id="hudWindMoa">0.0</div>
+          <div class="hud-sub" id="hudWindClicks">0 CLICKS</div>
+          <div class="hud-sub2" id="hudWindIn">0.0 in</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="range-header">
+          <span class="hud-label">Target Range</span>
+          <span class="range-big"><span id="rangeDisplay">100</span> <small style="font-size:0.95rem;color:var(--muted);">yd</small></span>
+        </div>
+        <input type="range" id="rangeSlider" min="0" max="400" step="1" value="100" />
+        <div class="step-row">
+          <button class="btn" onclick="stepRange(-5)">-5 yd</button>
+          <button class="btn" onclick="stepRange(-1)">-1 yd</button>
+          <button class="btn" onclick="stepRange(1)">+1 yd</button>
+          <button class="btn" onclick="stepRange(5)">+5 yd</button>
+        </div>
+        <div class="stat-row">
+          <div class="stat-pill"><div class="s-lbl">Velocity</div><div class="s-val" id="hudVel">—</div></div>
+          <div class="stat-pill"><div class="s-lbl">Energy</div><div class="s-val" id="hudEnergy">—</div></div>
+          <div class="stat-pill"><div class="s-lbl">TOF</div><div class="s-val" id="hudTof">—</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Wind &amp; Incline</span><span id="windDirLabel" style="color:var(--amber);">3 o'clock (90°)</span></div>
+        <div class="wind-wrap">
+          <svg id="windDial" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" fill="#1a2438" stroke="#25324a" stroke-width="2" />
+            <circle cx="60" cy="60" r="4" fill="#38bdf8" />
+            <text x="60" y="18" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">12</text>
+            <text x="104" y="64" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">3</text>
+            <text x="60" y="109" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">6</text>
+            <text x="16" y="64" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700">9</text>
+            <line id="windArrow" x1="60" y1="60" x2="100" y2="60" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" />
+          </svg>
+          <div style="flex:1;">
+            <label for="windSpeed">Wind Speed (mph)</label>
+            <input type="number" id="windSpeed" min="0" max="60" step="1" value="8" />
+            <div style="margin-top:8px;">
+              <label for="shotAngle">Shot Angle (° uphill/downhill)</label>
+              <input type="number" id="shotAngle" min="-60" max="60" step="1" value="0" />
+            </div>
+          </div>
+        </div>
+        <div class="bracket-strip">
+          <div class="bracket-item"><div class="b-spd" id="bLowLbl">4 mph</div><div class="b-val" id="bLowVal">—</div></div>
+          <div class="bracket-item" style="border-color:var(--amber);"><div class="b-spd" id="bMidLbl">8 mph</div><div class="b-val" id="bMidVal">—</div></div>
+          <div class="bracket-item"><div class="b-spd" id="bHighLbl">12 mph</div><div class="b-val" id="bHighVal">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOPE TAB -->
+    <div id="tab-dope" class="tab-panel">
+      <div class="card no-print">
+        <div class="card-title">
+          <span>Trajectory Chart</span>
+          <button class="btn btn-sm" id="chartUnitBtn" onclick="toggleChartUnit()">Units: MOA</button>
+        </div>
+        <svg id="trajChart" viewBox="0 0 360 150" style="width:100%;height:auto;background:#0f1623;border-radius:10px;border:1px solid var(--border);"></svg>
+      </div>
+      <div class="card">
+        <div class="card-title">
+          <span>DOPE Range Card</span>
+          <div style="display:flex;gap:6px;" class="no-print">
+            <select id="dopeStep" style="width:auto;padding:5px 8px;font-size:0.75rem;">
+              <option value="5">5 yd</option>
+              <option value="10" selected>10 yd</option>
+              <option value="25">25 yd</option>
+              <option value="50">50 yd</option>
+            </select>
+            <button class="btn btn-sm btn-primary" onclick="window.print()">Print</button>
+          </div>
+        </div>
+        <div class="muted" id="dopeHeader" style="margin-bottom:8px;"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Yd</th><th>Drop (in)</th><th>Elev MOA</th><th>Clicks</th><th>Wind MOA</th><th>Vel</th></tr>
+            </thead>
+            <tbody id="dopeBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETUP TAB -->
+    <div id="tab-setup" class="tab-panel">
+      <div class="card">
+        <div class="card-title">Atmosphere (Calgary Default)</div>
+        <div class="grid-3">
+          <div><label>Temp (°C)</label><input type="number" id="atmoTemp" step="1" /></div>
+          <div><label>Press (hPa)</label><input type="number" id="atmoPress" step="1" /></div>
+          <div><label>Humidity (%)</label><input type="number" id="atmoHum" min="0" max="100" step="1" /></div>
+        </div>
+        <label class="check-row"><input type="checkbox" id="enableSpinCoriolis" /> Enable Spin Drift &amp; Coriolis (51°N)</label>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Field Truing (Adjust MV)</span></div>
+        <div class="grid-2">
+          <div><label>True Dist (yd)</label><input type="number" id="trueRange" value="200" step="5" /></div>
+          <div><label>Observed Drop (MOA)</label><input type="number" id="trueMoa" placeholder="e.g. 24.5" step="0.1" /></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="applyTruing()">True Muzzle Velocity</button>
+        <div class="muted" id="truingMsg" style="margin-top:6px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Rifle Profiles</span>
+          <button class="btn btn-sm" onclick="addMissingPresets()">+ Missing Presets</button>
+        </div>
+        <div id="rifleList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Active Ammo Details</span></div>
+        <div class="grid-2">
+          <div><label>Muzzle Vel (fps)</label><input type="number" id="editMv" step="5" /></div>
+          <div><label>BC</label><input type="number" id="editBc" step="0.001" /></div>
+          <div><label>Weight (gr)</label><input type="number" id="editWt" step="1" /></div>
+          <div><label>Drag Model</label><select id="editDrag"><option value="G1">G1</option><option value="G7">G7</option><option value="RA4">RA4</option></select></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="saveActiveAmmo()">Save Ammo Changes</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Backup &amp; Restore</div>
+        <div class="grid-2">
+          <button class="btn" onclick="exportJson()">Export JSON</button>
+          <label class="btn" style="text-align:center;margin:0;cursor:pointer;">
+            Import JSON
+            <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJson(event)" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- RETICLE TAB -->
+    <div id="tab-reticle" class="tab-panel">
+      <div class="card">
+        <div class="card-title">MOA Hash Reticle (±40 MOA)</div>
+        <svg id="reticleSvg" viewBox="0 0 300 300" style="width:100%;max-width:340px;display:block;margin:0 auto;background:#090d14;border-radius:50%;border:2px solid var(--border);"></svg>
+        <div class="muted" style="text-align:center;margin-top:10px;" id="reticleCaption"></div>
+      </div>
+    </div>
   </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('field', this)"><span class="nav-ico">🎯</span>Field</button>
+    <button class="nav-btn" onclick="switchTab('dope', this)"><span class="nav-ico">📋</span>DOPE</button>
+    <button class="nav-btn" onclick="switchTab('setup', this)"><span class="nav-ico">⚙️</span>Setup</button>
+    <button class="nav-btn" onclick="switchTab('reticle', this)"><span class="nav-ico">➕</span>Reticle</button>
+  </nav>
+
   <script>
+    const DEFAULT_RIFLES = [
+      { id: 'r1022', name: 'Ruger 10/22 (MDT ORYX)', caliber: '22lr', sightHeightMm: 48, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false },
+      { id: 'cz452', name: 'CZ 452 American (.22 LR)', caliber: '22lr', sightHeightMm: 43, zeroYd: 50, clickMoa: 0.25, twistIn: 16, maxYd: 400, coriolis: false },
+      { id: 'savage22250', name: 'Savage Axis v1 (.22-250)', caliber: '22-250', sightHeightMm: 45, zeroYd: 100, clickMoa: 0.25, twistIn: 12, maxYd: 1000, coriolis: true },
+      { id: 'r270wsm', name: '.270 WSM Rifle', caliber: '270wsm', sightHeightMm: 46, zeroYd: 100, clickMoa: 0.25, twistIn: 10, maxYd: 1000, coriolis: true },
+      { id: 'r3006', name: '.30-06 Springfield Rifle', caliber: '30-06', sightHeightMm: 46, zeroYd: 100, clickMoa: 0.25, twistIn: 10, maxYd: 1000, coriolis: true }
+    ];
+
+    const DEFAULT_AMMO = [
+      // Quiet & Subsonic 22LR
+      { id: 'cci_quiet', name: 'CCI Quiet-22 40gr LRN', caliber: '22lr', group: 'Quiet & Subsonic', mv: 710, bc: 0.115, wt: 40, drag: 'G1' },
+      { id: 'cci_quiet_sa', name: 'CCI Quiet-22 Semi-Auto 45gr', caliber: '22lr', group: 'Quiet & Subsonic', mv: 835, bc: 0.125, wt: 45, drag: 'G1' },
+      { id: 'cci_sub_hp', name: 'CCI Subsonic HP 40gr', caliber: '22lr', group: 'Quiet & Subsonic', mv: 1050, bc: 0.120, wt: 40, drag: 'G1' },
+      { id: 'win_sub', name: 'Winchester Super-X Subsonic 40gr', caliber: '22lr', group: 'Quiet & Subsonic', mv: 1065, bc: 0.120, wt: 40, drag: 'G1' },
+      // Standard & Match 22LR
+      { id: 'cci_sv', name: 'CCI Standard Velocity 40gr', caliber: '22lr', group: 'Standard & Match', mv: 1070, bc: 0.130, wt: 40, drag: 'G1' },
+      { id: 'sk_match', name: 'SK Rifle Match 40gr', caliber: '22lr', group: 'Standard & Match', mv: 1073, bc: 0.132, wt: 40, drag: 'G1' },
+      { id: 'lapua_cx', name: 'Lapua Center-X 40gr', caliber: '22lr', group: 'Standard & Match', mv: 1073, bc: 0.135, wt: 40, drag: 'G1' },
+      { id: 'eley_tenex', name: 'Eley Tenex 40gr (RA4)', caliber: '22lr', group: 'Standard & Match', mv: 1085, bc: 0.138, wt: 40, drag: 'RA4' },
+      // Bulk & HV 22LR
+      { id: 'win_wildcat', name: 'Winchester Wildcat 40gr LRN', caliber: '22lr', group: 'Bulk & HV', mv: 1255, bc: 0.115, wt: 40, drag: 'G1' },
+      { id: 'fed_auto', name: 'Federal AutoMatch 40gr LRN', caliber: '22lr', group: 'Bulk & HV', mv: 1200, bc: 0.118, wt: 40, drag: 'G1' },
+      { id: 'cci_blazer', name: 'CCI Blazer 40gr LRN', caliber: '22lr', group: 'Bulk & HV', mv: 1235, bc: 0.115, wt: 40, drag: 'G1' },
+      { id: 'aguila_se', name: 'Aguila Super Extra 40gr LRN', caliber: '22lr', group: 'Bulk & HV', mv: 1255, bc: 0.120, wt: 40, drag: 'G1' },
+      { id: 'cci_mm40', name: 'CCI Mini-Mag 40gr CPRN', caliber: '22lr', group: 'Bulk & HV', mv: 1235, bc: 0.125, wt: 40, drag: 'G1' },
+      { id: 'cci_mm36', name: 'CCI Mini-Mag 36gr CPHP', caliber: '22lr', group: 'Bulk & HV', mv: 1260, bc: 0.115, wt: 36, drag: 'G1' },
+      { id: 'rem_gb40', name: 'Remington Golden Bullet 40gr', caliber: '22lr', group: 'Bulk & HV', mv: 1255, bc: 0.115, wt: 40, drag: 'G1' },
+      { id: 'rem_gb36', name: 'Remington Golden Bullet 36gr HP', caliber: '22lr', group: 'Bulk & HV', mv: 1280, bc: 0.110, wt: 36, drag: 'G1' },
+      { id: 'rem_tb', name: 'Remington Thunderbolt 40gr', caliber: '22lr', group: 'Bulk & HV', mv: 1255, bc: 0.112, wt: 40, drag: 'G1' },
+      { id: 'fed_punch', name: 'Federal Punch 29gr FN', caliber: '22lr', group: 'Bulk & HV', mv: 1650, bc: 0.082, wt: 29, drag: 'G1' },
+      // Hyper-Velocity 22LR
+      { id: 'rem_yj', name: 'Remington Yellow Jacket 33gr', caliber: '22lr', group: 'Hyper-Velocity', mv: 1500, bc: 0.105, wt: 33, drag: 'G1' },
+      { id: 'cci_stinger', name: 'CCI Stinger 32gr CPHP', caliber: '22lr', group: 'Hyper-Velocity', mv: 1640, bc: 0.095, wt: 32, drag: 'G1' },
+      // .22-250
+      { id: 'h_vmax55', name: 'Hornady V-MAX 55gr', caliber: '22-250', group: '22-250', mv: 3680, bc: 0.255, wt: 55, drag: 'G1' },
+      { id: 'fed_gk55', name: 'Federal Sierra GK 55gr BTHP', caliber: '22-250', group: '22-250', mv: 3600, bc: 0.135, wt: 55, drag: 'G7' },
+      { id: 'win_sx45', name: 'Winchester Super-X 45gr JHP', caliber: '22-250', group: '22-250', mv: 4000, bc: 0.195, wt: 45, drag: 'G1' },
+      { id: 'h_eldm52', name: 'Hornady Match 52gr', caliber: '22-250', group: '22-250', mv: 3750, bc: 0.247, wt: 52, drag: 'G1' },
+      // .270 WSM
+      { id: 'w270_pp130', name: 'Winchester Power-Point 130gr', caliber: '270wsm', group: '270 WSM', mv: 3275, bc: 0.346, wt: 130, drag: 'G1' },
+      { id: 'f270_fus130', name: 'Federal Fusion 130gr', caliber: '270wsm', group: '270 WSM', mv: 3275, bc: 0.382, wt: 130, drag: 'G1' },
+      { id: 'h270_eldx145', name: 'Hornady 145gr ELD-X', caliber: '270wsm', group: '270 WSM', mv: 3000, bc: 0.270, wt: 145, drag: 'G7' },
+      { id: 'n270_ab140', name: 'Nosler AccuBond 140gr', caliber: '270wsm', group: '270 WSM', mv: 3150, bc: 0.496, wt: 140, drag: 'G1' },
+      { id: 'b270_ttsx130', name: 'Barnes VOR-TX 130gr TTSX', caliber: '270wsm', group: '270 WSM', mv: 3250, bc: 0.392, wt: 130, drag: 'G1' },
+      // .30-06
+      { id: 'f3006_ps150', name: 'Federal Power-Shok 150gr SP', caliber: '30-06', group: '30-06', mv: 2910, bc: 0.314, wt: 150, drag: 'G1' },
+      { id: 'f3006_ps180', name: 'Federal Power-Shok 180gr SP', caliber: '30-06', group: '30-06', mv: 2700, bc: 0.382, wt: 180, drag: 'G1' },
+      { id: 'r3006_cl165', name: 'Remington Core-Lokt 165gr PSP', caliber: '30-06', group: '30-06', mv: 2800, bc: 0.339, wt: 165, drag: 'G1' },
+      { id: 'h3006_eldx178', name: 'Hornady 178gr ELD-X', caliber: '30-06', group: '30-06', mv: 2750, bc: 0.278, wt: 178, drag: 'G7' },
+      { id: 'h3006_sst165', name: 'Hornady Superformance 165gr SST', caliber: '30-06', group: '30-06', mv: 2960, bc: 0.447, wt: 165, drag: 'G1' },
+      { id: 'f3006_gmm168', name: 'Federal GMM 168gr SMK', caliber: '30-06', group: '30-06', mv: 2700, bc: 0.218, wt: 168, drag: 'G7' }
+    ];
+
+    const STORE_KEY = 'ballistics_hud_v35';
+    let state = loadState();
+    let chartUnit = 'moa';
+    let currentTable = [];
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+        if (saved && saved.rifles && saved.ammo) return saved;
+      } catch (e) {}
+      return {
+        rifles: JSON.parse(JSON.stringify(DEFAULT_RIFLES)),
+        ammo: JSON.parse(JSON.stringify(DEFAULT_AMMO)),
+        rifleId: 'r1022',
+        ammoId: 'cci_sv',
+        rangeYd: 100,
+        windSpeed: 8,
+        windClockDeg: 90,
+        shotAngleDeg: 0,
+        atmo: { tempC: 15, pressHpa: 895, hum: 45 },
+        showAllCalibers: false,
+        coriolisOn: false
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    }
+
+    function getRifle() { return state.rifles.find(r => r.id === state.rifleId) || state.rifles[0]; }
+    function getAmmo() { return state.ammo.find(a => a.id === state.ammoId) || state.ammo[0]; }
+
+    // Simplified Mach-indexed drag curves (G1, G7, RA4)
+    function dragCd(mach, model) {
+      if (model === 'G7') {
+        if (mach < 0.7) return 0.12;
+        if (mach < 0.9) return 0.12 + (mach - 0.7) * 0.25;
+        if (mach < 1.05) return 0.17 + (mach - 0.9) * 1.45;
+        if (mach < 1.5) return 0.388 - (mach - 1.05) * 0.19;
+        return Math.max(0.18, 0.302 - (mach - 1.5) * 0.045);
+      }
+      if (model === 'RA4') {
+        if (mach < 0.85) return 0.20;
+        if (mach < 1.0) return 0.20 + (mach - 0.85) * 1.25;
+        if (mach < 1.2) return 0.388 + (mach - 1.0) * 0.18;
+        return Math.max(0.28, 0.424 - (mach - 1.2) * 0.06);
+      }
+      // G1 default
+      if (mach < 0.8) return 0.22;
+      if (mach < 0.95) return 0.22 + (mach - 0.8) * 1.0;
+      if (mach < 1.05) return 0.37 + (mach - 0.95) * 2.1;
+      if (mach < 1.5) return 0.58 - (mach - 1.05) * 0.15;
+      return Math.max(0.32, 0.51 - (mach - 1.5) * 0.055);
+    }
+
+    function airDensityRatio(tempC, pressHpa, hum) {
+      const T = tempC + 273.15;
+      const pStd = 1013.25;
+      const tStd = 288.15;
+      const svp = 6.1078 * Math.pow(10, (7.5 * tempC) / (tempC + 237.3));
+      const pv = (hum / 100) * svp;
+      const rhoRatio = ((pressHpa - 0.378 * pv) / pStd) * (tStd / T);
+      const speedOfSoundFps = 1087.0 * Math.sqrt(T / 273.15);
+      return { rhoRatio, speedOfSoundFps };
+    }
+
+    function simulateShot(launchRad, rifle, ammo, maxYd) {
+      const g = 32.174;
+      const { rhoRatio, speedOfSoundFps } = airDensityRatio(state.atmo.tempC, state.atmo.pressHpa, state.atmo.hum);
+      const shFt = (rifle.sightHeightMm / 25.4) / 12.0;
+      const cosAngle = Math.cos(state.shotAngleDeg * Math.PI / 180);
+      let x = 0, y = -shFt, t = 0;
+      let vx = ammo.mv * Math.cos(launchRad);
+      let vy = ammo.mv * Math.sin(launchRad);
+      const dt = 0.002;
+      const kBase = (rhoRatio * 0.000525) / Math.max(0.03, ammo.bc);
+      const crosswindFps = state.windSpeed * 1.46667 * Math.sin(state.windClockDeg * Math.PI / 180);
+      const rows = [];
+      let nextYd = 0;
+
+      function accel(uvx, uvy) {
+        const v = Math.hypot(uvx, uvy);
+        const cd = dragCd(v / speedOfSoundFps, ammo.drag);
+        const k = kBase * cd * v;
+        return [-k * uvx, -k * uvy - g * cosAngle];
+      }
+
+      while (x <= (maxYd + 2) * 3 && t < 8.0) {
+        const xYd = x / 3.0;
+        if (xYd >= nextYd && nextYd <= maxYd) {
+          const dropIn = y * 12.0;
+          const v = Math.hypot(vx, vy);
+          const lag = Math.max(0, t - (x / ammo.mv));
+          let driftIn = crosswindFps * lag * 12.0;
+          if (state.coriolisOn && nextYd > 0) {
+            driftIn += 1.25 * Math.pow(t, 1.83); // approx spin drift right
+          }
+          const moaPer100 = (nextYd / 100.0) * 1.04719755;
+          const elevMoa = nextYd > 0 ? (-dropIn) / moaPer100 : 0;
+          const windMoa = nextYd > 0 ? (-driftIn) / moaPer100 : 0;
+          const energy = (ammo.wt * v * v) / 450436.0;
+          rows.push({ yd: nextYd, dropIn, elevMoa, windIn: driftIn, windMoa, vel: v, energy, tof: t });
+          nextYd += 1;
+        }
+        // RK4 step
+        const [a1x, a1y] = accel(vx, vy);
+        const [a2x, a2y] = accel(vx + 0.5 * dt * a1x, vy + 0.5 * dt * a1y);
+        const [a3x, a3y] = accel(vx + 0.5 * dt * a2x, vy + 0.5 * dt * a2y);
+        const [a4x, a4y] = accel(vx + dt * a3x, vy + dt * a3y);
+        x += (dt / 6) * (6 * vx + dt * (a1x + a2x + a3x));
+        y += (dt / 6) * (6 * vy + dt * (a1y + a2y + a3y));
+        vx += (dt / 6) * (a1x + 2 * a2x + 2 * a3x + a4x);
+        vy += (dt / 6) * (a1y + 2 * a2y + 2 * a3y + a4y);
+        t += dt;
+      }
+      return rows;
+    }
+
+    function solveZeroAngle(rifle, ammo) {
+      let lo = -0.02, hi = 0.08;
+      for (let i = 0; i < 25; i++) {
+        const mid = (lo + hi) / 2;
+        const rows = simulateShot(mid, rifle, ammo, rifle.zeroYd);
+        const z = rows[rows.length - 1];
+        if (!z) break;
+        if (z.dropIn < 0) lo = mid; else hi = mid;
+      }
+      return (lo + hi) / 2;
+    }
+
+    function recompute() {
+      const rifle = getRifle();
+      const ammo = getAmmo();
+      const slider = document.getElementById('rangeSlider');
+      slider.max = rifle.maxYd;
+      if (state.rangeYd > rifle.maxYd) state.rangeYd = rifle.maxYd;
+      slider.value = state.rangeYd;
+
+      const zeroRad = solveZeroAngle(rifle, ammo);
+      currentTable = simulateShot(zeroRad, rifle, ammo, rifle.maxYd);
+      renderFieldHUD(rifle, ammo);
+      renderDope(rifle, ammo);
+      renderReticle(rifle);
+      saveState();
+    }
+
+    function renderFieldHUD(rifle, ammo) {
+      const r = currentTable[Math.min(state.rangeYd, currentTable.length - 1)] || currentTable[0];
+      if (!r) return;
+      document.getElementById('rangeDisplay').textContent = state.rangeYd;
+      const eClicks = Math.round(r.elevMoa / rifle.clickMoa);
+      const wClicks = Math.round(r.windMoa / rifle.clickMoa);
+      const eDir = r.elevMoa >= 0 ? 'UP ' : 'DN ';
+      const wDir = Math.abs(r.windMoa) < 0.05 ? '' : (r.windMoa > 0 ? 'L ' : 'R ');
+      document.getElementById('hudElevMoa').textContent = r.yd === 0 ? 'MUZ' : `${eDir}${Math.abs(r.elevMoa).toFixed(1)}`;
+      document.getElementById('hudElevClicks').textContent = `${Math.abs(eClicks)} CLICKS`;
+      document.getElementById('hudElevIn').textContent = `${r.dropIn.toFixed(1)} in`;
+      document.getElementById('hudWindMoa').textContent = r.yd === 0 ? '0.0' : `${wDir}${Math.abs(r.windMoa).toFixed(1)}`;
+      document.getElementById('hudWindClicks').textContent = `${Math.abs(wClicks)} CLICKS`;
+      document.getElementById('hudWindIn').textContent = `${r.windIn.toFixed(1)} in`;
+      document.getElementById('hudVel').textContent = `${Math.round(r.vel)} fps`;
+      document.getElementById('hudEnergy').textContent = `${Math.round(r.energy)} ft-lb`;
+      document.getElementById('hudTof').textContent = `${r.tof.toFixed(2)} s`;
+
+      // Wind bracketing (0.5x, 1x, 1.5x)
+      const spd = state.windSpeed;
+      document.getElementById('bLowLbl').textContent = `${(spd * 0.5).toFixed(0)} mph`;
+      document.getElementById('bMidLbl').textContent = `${spd} mph`;
+      document.getElementById('bHighLbl').textContent = `${(spd * 1.5).toFixed(0)} mph`;
+      document.getElementById('bLowVal').textContent = `${(Math.abs(r.windMoa) * 0.5).toFixed(1)} MOA`;
+      document.getElementById('bMidVal').textContent = `${Math.abs(r.windMoa).toFixed(1)} MOA`;
+      document.getElementById('bHighVal').textContent = `${(Math.abs(r.windMoa) * 1.5).toFixed(1)} MOA`;
+    }
+
+    function renderDope(rifle, ammo) {
+      const step = parseInt(document.getElementById('dopeStep').value, 10) || 10;
+      document.getElementById('dopeHeader').textContent = `${rifle.name} • ${ammo.name} (${ammo.mv} fps, ${ammo.drag} ${ammo.bc}) • Zero ${rifle.zeroYd} yd`;
+      const tbody = document.getElementById('dopeBody');
+      tbody.innerHTML = '';
+      for (let i = 0; i < currentTable.length; i += step) {
+        const r = currentTable[i];
+        const clicks = Math.round(r.elevMoa / rifle.clickMoa);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.yd}</td><td>${r.dropIn.toFixed(1)}</td><td>${r.elevMoa >= 0 ? '+' : ''}${r.elevMoa.toFixed(1)}</td><td>${clicks}</td><td>${r.windMoa.toFixed(1)}</td><td>${Math.round(r.vel)}</td>`;
+        tbody.appendChild(tr);
+      }
+      renderChart();
+    }
+
+    function renderChart() {
+      const svg = document.getElementById('trajChart');
+      const W = 360, H = 150, pad = 22;
+      const pts = currentTable.filter((_, i) => i % 5 === 0 || i === currentTable.length - 1);
+      if (!pts.length) return;
+      const maxX = pts[pts.length - 1].yd || 100;
+      const vals = pts.map(p => chartUnit === 'moa' ? -p.elevMoa : p.dropIn);
+      const minY = Math.min(-5, ...vals);
+      const maxY = Math.max(2, ...vals);
+      const mapX = yd => pad + (yd / maxX) * (W - pad * 2);
+      const mapY = v => (H - pad) - ((v - minY) / (maxY - minY || 1)) * (H - pad * 2);
+      const pathD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${mapX(p.yd).toFixed(1)},${mapY(vals[i]).toFixed(1)}`).join(' ');
+      const y0 = mapY(0).toFixed(1);
+      const tx = mapX(state.rangeYd).toFixed(1);
+      const tr = currentTable[Math.min(state.rangeYd, currentTable.length - 1)];
+      const ty = mapY(chartUnit === 'moa' ? -tr.elevMoa : tr.dropIn).toFixed(1);
+      svg.innerHTML = `
+        <line x1="${pad}" y1="${y0}" x2="${W - pad}" y2="${y0}" stroke="#334155" stroke-dasharray="4 3" />
+        <path d="${pathD}" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+        <circle cx="${tx}" cy="${ty}" r="4.5" fill="#fbbf24" />
+        <text x="${pad}" y="14" fill="#94a3b8" font-size="9">0 ${chartUnit.toUpperCase()} line • Target ${state.rangeYd} yd</text>
+      `;
+    }
+
+    function renderReticle(rifle) {
+      const svg = document.getElementById('reticleSvg');
+      const r = currentTable[Math.min(state.rangeYd, currentTable.length - 1)];
+      const cx = 150, cy = 150, scale = 3; // 3px per MOA (±40 MOA = ±120px)
+      let lines = `
+        <line x1="20" y1="${cy}" x2="280" y2="${cy}" stroke="#475569" stroke-width="1.5" />
+        <line x1="${cx}" y1="20" x2="${cx}" y2="280" stroke="#475569" stroke-width="1.5" />
+      `;
+      for (let m = -40; m <= 40; m += 10) {
+        if (m === 0) continue;
+        const p = cy + m * scale;
+        lines += `<line x1="${cx - 6}" y1="${p}" x2="${cx + 6}" y2="${p}" stroke="#94a3b8" stroke-width="1.5" />`;
+        lines += `<text x="${cx + 10}" y="${p + 3}" fill="#94a3b8" font-size="8">${Math.abs(m)}</text>`;
+      }
+      if (r) {
+        const dotX = Math.max(25, Math.min(275, cx - r.windMoa * scale));
+        const dotY = Math.max(25, Math.min(275, cy + r.elevMoa * scale));
+        lines += `<circle cx="${dotX}" cy="${dotY}" r="5" fill="#38bdf8" stroke="#fff" stroke-width="1" />`;
+        document.getElementById('reticleCaption').textContent = `Hold ${r.elevMoa.toFixed(1)} MOA (${r.windMoa.toFixed(1)} MOA wind) at ${r.yd} yd`;
+      }
+      svg.innerHTML = lines;
+    }
+
+    function populateSelectors() {
+      const rs = document.getElementById('rifleSelect');
+      rs.innerHTML = state.rifles.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+      rs.value = state.rifleId;
+
+      const rifle = getRifle();
+      const as = document.getElementById('ammoSelect');
+      const list = state.showAllCalibers ? state.ammo : state.ammo.filter(a => a.caliber === rifle.caliber);
+      as.innerHTML = list.map(a => `<option value="${a.id}">${a.name} (${a.mv} fps)</option>`).join('');
+      if (!list.some(a => a.id === state.ammoId) && list.length) state.ammoId = list[0].id;
+      as.value = state.ammoId;
+
+      const rl = document.getElementById('rifleList');
+      rl.innerHTML = state.rifles.map(r => `<div class="list-item"><div><strong>${r.name}</strong><div class="muted">${r.sightHeightMm} mm SH • ${r.zeroYd} yd zero • ${r.maxYd} yd max</div></div></div>`).join('');
+
+      const ammo = getAmmo();
+      document.getElementById('editMv').value = ammo.mv;
+      document.getElementById('editBc').value = ammo.bc;
+      document.getElementById('editWt').value = ammo.wt;
+      document.getElementById('editDrag').value = ammo.drag;
+      document.getElementById('atmoTemp').value = state.atmo.tempC;
+      document.getElementById('atmoPress').value = state.atmo.pressHpa;
+      document.getElementById('atmoHum').value = state.atmo.hum;
+      document.getElementById('enableSpinCoriolis').checked = state.coriolisOn;
+      document.getElementById('windSpeed').value = state.windSpeed;
+      document.getElementById('shotAngle').value = state.shotAngleDeg;
+      document.getElementById('showAllCalibers').checked = state.showAllCalibers;
+      updateWindArrow();
+    }
+
+    function updateWindArrow() {
+      const rad = (state.windClockDeg - 90) * Math.PI / 180;
+      const x2 = 60 + 40 * Math.cos(rad);
+      const y2 = 60 + 40 * Math.sin(rad);
+      const arrow = document.getElementById('windArrow');
+      arrow.setAttribute('x2', x2.toFixed(1));
+      arrow.setAttribute('y2', y2.toFixed(1));
+      const hr = Math.round(state.windClockDeg / 30) || 12;
+      document.getElementById('windDirLabel').textContent = `${hr} o'clock (${state.windClockDeg}°)`;
+    }
+
+    function stepRange(delta) {
+      const rifle = getRifle();
+      state.rangeYd = Math.max(0, Math.min(rifle.maxYd, state.rangeYd + delta));
+      recompute();
+    }
+
+    function toggleChartUnit() {
+      chartUnit = chartUnit === 'moa' ? 'in' : 'moa';
+      document.getElementById('chartUnitBtn').textContent = `Units: ${chartUnit.toUpperCase()}`;
+      renderChart();
+    }
+
+    function saveActiveAmmo() {
+      const a = getAmmo();
+      a.mv = parseFloat(document.getElementById('editMv').value) || a.mv;
+      a.bc = parseFloat(document.getElementById('editBc').value) || a.bc;
+      a.wt = parseFloat(document.getElementById('editWt').value) || a.wt;
+      a.drag = document.getElementById('editDrag').value;
+      populateSelectors();
+      recompute();
+    }
+
+    function addMissingPresets() {
+      DEFAULT_RIFLES.forEach(dr => { if (!state.rifles.some(r => r.id === dr.id)) state.rifles.push(JSON.parse(JSON.stringify(dr))); });
+      DEFAULT_AMMO.forEach(da => { if (!state.ammo.some(a => a.id === da.id)) state.ammo.push(JSON.parse(JSON.stringify(da))); });
+      populateSelectors();
+      recompute();
+      alert('Missing preset rifles and ammo added!');
+    }
+
+    function applyTruing() {
+      const dist = parseInt(document.getElementById('trueRange').value, 10);
+      const obsMoa = parseFloat(document.getElementById('trueMoa').value);
+      const msg = document.getElementById('truingMsg');
+      if (!dist || isNaN(obsMoa)) { msg.textContent = 'Enter both distance and observed MOA drop.'; return; }
+      const rifle = getRifle();
+      const ammo = getAmmo();
+      let bestMv = ammo.mv, bestErr = 999;
+      for (let mv = Math.max(500, ammo.mv - 250); mv <= ammo.mv + 250; mv += 2) {
+        const testAmmo = { ...ammo, mv };
+        const z = solveZeroAngle(rifle, testAmmo);
+        const rows = simulateShot(z, rifle, testAmmo, dist);
+        const r = rows[rows.length - 1];
+        if (!r) continue;
+        const err = Math.abs(r.elevMoa - obsMoa);
+        if (err < bestErr) { bestErr = err; bestMv = mv; }
+      }
+      ammo.mv = bestMv;
+      document.getElementById('editMv').value = bestMv;
+      msg.textContent = `Trued MV updated to ${bestMv} fps (err ${bestErr.toFixed(2)} MOA).`;
+      populateSelectors();
+      recompute();
+    }
+
+    function exportJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ballistics-profiles.json';
+      a.click();
+    }
+
+    function importJson(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed.rifles && parsed.ammo) { state = parsed; populateSelectors(); recompute(); }
+        } catch (e) { alert('Invalid JSON file.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // Event bindings
+    document.getElementById('rifleSelect').addEventListener('change', e => {
+      state.rifleId = e.target.value;
+      const r = getRifle();
+      state.coriolisOn = !!r.coriolis;
+      populateSelectors();
+      recompute();
+    });
+    document.getElementById('ammoSelect').addEventListener('change', e => {
+      state.ammoId = e.target.value;
+      populateSelectors();
+      recompute();
+    });
+    document.getElementById('showAllCalibers').addEventListener('change', e => {
+      state.showAllCalibers = e.target.checked;
+      populateSelectors();
+      recompute();
+    });
+    document.getElementById('rangeSlider').addEventListener('input', e => {
+      state.rangeYd = parseInt(e.target.value, 10);
+      renderFieldHUD(getRifle(), getAmmo());
+      renderChart();
+      renderReticle(getRifle());
+    });
+    document.getElementById('windSpeed').addEventListener('input', e => {
+      state.windSpeed = Math.max(0, parseFloat(e.target.value) || 0);
+      recompute();
+    });
+    document.getElementById('shotAngle').addEventListener('input', e => {
+      state.shotAngleDeg = parseFloat(e.target.value) || 0;
+      recompute();
+    });
+    document.getElementById('dopeStep').addEventListener('change', () => renderDope(getRifle(), getAmmo()));
+    ['atmoTemp', 'atmoPress', 'atmoHum'].forEach(id => {
+      document.getElementById(id).addEventListener('change', () => {
+        state.atmo.tempC = parseFloat(document.getElementById('atmoTemp').value) || 15;
+        state.atmo.pressHpa = parseFloat(document.getElementById('atmoPress').value) || 895;
+        state.atmo.hum = parseFloat(document.getElementById('atmoHum').value) || 45;
+        recompute();
+      });
+    });
+    document.getElementById('enableSpinCoriolis').addEventListener('change', e => {
+      state.coriolisOn = e.target.checked;
+      recompute();
+    });
+
+    const dial = document.getElementById('windDial');
+    function handleDial(ev) {
+      const rect = dial.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const pt = ev.touches ? ev.touches[0] : ev;
+      let deg = Math.atan2(pt.clientY - cy, pt.clientX - cx) * 180 / Math.PI + 90;
+      if (deg < 0) deg += 360;
+      state.windClockDeg = Math.round(deg / 15) * 15 % 360;
+      updateWindArrow();
+      recompute();
+    }
+    dial.addEventListener('click', handleDial);
+    dial.addEventListener('touchstart', handleDial, { passive: true });
+
+    // Boot
+    populateSelectors();
+    recompute();
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
